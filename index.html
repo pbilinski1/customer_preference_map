@@ -1,0 +1,1999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Preference Map Simulator</title>
+  <style>
+    /* ── Design tokens ── */
+    :root {
+      --primary:   #1a3a6e;
+      --primary-lt:#2d5ba3;
+      --co-a:      #1a3a6e;
+      --co-b:      #b92b27;
+      --accent:    #f0a500;
+      --bg:        #f0f2f6;
+      --card:      #ffffff;
+      --border:    #d0d5dd;
+      --text:      #1a1f2e;
+      --muted:     #6b7280;
+      --success:   #16a34a;
+      --radius:    10px;
+      --shadow:    0 2px 12px rgba(0,0,0,.09);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    header .logo {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: .3px;
+    }
+    header .logo span { color: var(--accent); }
+    header .step-label {
+      font-size: .82rem;
+      opacity: .75;
+      background: rgba(255,255,255,.12);
+      border-radius: 20px;
+      padding: 4px 14px;
+    }
+
+    /* ── Progress bar ── */
+    .progress-bar-wrap {
+      background: var(--primary);
+      padding: 0 32px 14px;
+    }
+    .progress-track {
+      height: 5px;
+      background: rgba(255,255,255,.2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+      transition: width .4s ease;
+    }
+    .step-dots {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 10px;
+    }
+    .step-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.3);
+      transition: background .3s;
+    }
+    .step-dot.done  { background: var(--accent); }
+    .step-dot.active { background: #fff; transform: scale(1.3); }
+
+    /* ── Main content area ── */
+    main {
+      flex: 1;
+      padding: 36px 24px 48px;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* ── Step header ── */
+    .step-header {
+      margin-bottom: 28px;
+    }
+    .step-header .eyebrow {
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--primary-lt);
+      margin-bottom: 6px;
+    }
+    .step-header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1.2;
+    }
+    .step-header p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: .97rem;
+      line-height: 1.6;
+      max-width: 680px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+
+    /* ── Company cards ── */
+    .company-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 640px) { .company-grid { grid-template-columns: 1fr; } }
+
+    .company-card {
+      border-radius: var(--radius);
+      border: 2px solid var(--border);
+      overflow: hidden;
+      transition: transform .2s, box-shadow .2s;
+      cursor: default;
+    }
+    .company-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+    .company-card.selected { box-shadow: 0 0 0 3px var(--accent); border-color: var(--accent); }
+
+    .company-card-header {
+      padding: 18px 22px 14px;
+      color: #fff;
+    }
+    .company-card-header.co-a { background: var(--co-a); }
+    .company-card-header.co-b { background: var(--co-b); }
+    .company-card-header .co-badge {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      opacity: .7;
+      margin-bottom: 4px;
+    }
+    .company-card-header h2 { font-size: 1.15rem; font-weight: 700; }
+    .company-card-header .tagline { font-size: .82rem; opacity: .8; margin-top: 3px; font-style: italic; }
+
+    .company-card-body {
+      padding: 20px 22px;
+      background: #fff;
+    }
+    .company-card-body p {
+      font-size: .88rem;
+      line-height: 1.7;
+      color: #374151;
+      white-space: pre-line;
+    }
+
+    /* Choose focus step */
+    .choose-card {
+      border-radius: var(--radius);
+      border: 2px solid var(--border);
+      overflow: hidden;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .choose-card:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+    .choose-card.selected-a { border-color: var(--co-a); box-shadow: 0 0 0 3px rgba(26,58,110,.25); }
+    .choose-card.selected-b { border-color: var(--co-b); box-shadow: 0 0 0 3px rgba(185,43,39,.25); }
+
+    /* ── Attribute inputs ── */
+    .attr-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 560px) { .attr-list { grid-template-columns: 1fr; } }
+
+    .attr-input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .attr-num {
+      width: 26px; height: 26px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: .78rem;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .attr-input-row input[type="text"] {
+      flex: 1;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: .92rem;
+      color: var(--text);
+      background: #fff;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .attr-input-row input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary-lt);
+      box-shadow: 0 0 0 3px rgba(45,91,163,.15);
+    }
+    .attr-input-row input[type="text"].filled {
+      border-color: #a7f3d0;
+      background: #f0fdf4;
+    }
+
+    /* ── Importance Review ── */
+    .imp-scale-legend {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 18px;
+      padding: 10px 16px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: .8rem;
+      color: var(--muted);
+    }
+    .imp-legend-item { display: flex; align-items: center; gap: 4px; }
+
+    .imp-cards { display: flex; flex-direction: column; gap: 12px; }
+
+    .imp-card {
+      display: flex;
+      gap: 0;
+      border-radius: var(--radius);
+      border: 1.5px solid var(--border);
+      overflow: hidden;
+      background: #fff;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .imp-card:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,0,0,.09); }
+
+    .imp-card.imp-top {
+      border-width: 2px;
+    }
+    .imp-card.imp-critical { border-color: #d97706; }
+    .imp-card.imp-critical.imp-top { box-shadow: 0 0 0 3px rgba(217,119,6,.15); }
+    .imp-card.imp-high     { border-color: var(--primary-lt); }
+    .imp-card.imp-high.imp-top { box-shadow: 0 0 0 3px rgba(45,91,163,.12); }
+    .imp-card.imp-moderate { border-color: #d1d5db; }
+
+    .imp-card-left {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px 18px;
+      min-width: 110px;
+      border-right: 1.5px solid var(--border);
+    }
+    .imp-card.imp-critical .imp-card-left { background: #fffbeb; border-right-color: #fde68a; }
+    .imp-card.imp-high     .imp-card-left { background: #eef2ff; border-right-color: #c7d2fe; }
+    .imp-card.imp-moderate .imp-card-left { background: #f9fafb; border-right-color: #e5e7eb; }
+
+    .imp-dots { display: flex; gap: 4px; }
+    .imp-dot {
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      background: #d1d5db;
+    }
+    .imp-dot.filled { background: currentColor; }
+    .imp-card.imp-critical .imp-dot.filled { color: #d97706; }
+    .imp-card.imp-high     .imp-dot.filled { color: var(--primary-lt); }
+    .imp-card.imp-moderate .imp-dot.filled { color: #9ca3af; }
+
+    .imp-label-badge {
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 99px;
+    }
+    .imp-badge-imp-critical { background: #fef3c7; color: #92400e; }
+    .imp-badge-imp-high     { background: #e0e7ff; color: var(--primary); }
+    .imp-badge-imp-moderate { background: #f3f4f6; color: #6b7280; }
+
+    .imp-star-badge {
+      font-size: .72rem;
+      font-weight: 700;
+      color: #d97706;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 99px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+    .imp-card.imp-high .imp-star-badge {
+      color: var(--primary);
+      background: #eef2ff;
+      border-color: #c7d2fe;
+    }
+
+    .imp-card-body {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      justify-content: center;
+    }
+    .imp-attr-name { font-size: .97rem; font-weight: 700; color: var(--text); }
+    .imp-attr-hint { font-size: .83rem; line-height: 1.6; color: #4b5563; }
+
+    /* ── Hint button & bubble ── */
+    .attr-input-wrap { display: flex; flex-direction: column; gap: 0; }
+    .hint-btn {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--primary-lt);
+      background: #eef2ff;
+      color: var(--primary);
+      font-size: .78rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      line-height: 1;
+      transition: all .15s;
+    }
+    .hint-btn:hover, .hint-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .hint-bubble {
+      margin-left: 36px;
+      margin-top: 5px;
+      margin-bottom: 4px;
+      padding: 9px 13px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 7px;
+      font-size: .82rem;
+      line-height: 1.55;
+      color: #78350f;
+      position: relative;
+    }
+    .hint-bubble::before {
+      content: '';
+      position: absolute;
+      top: -7px; left: 14px;
+      width: 0; height: 0;
+      border-left: 6px solid transparent;
+      border-right: 6px solid transparent;
+      border-bottom: 7px solid #fde68a;
+    }
+
+    /* ── Attribute selection ── */
+    .attr-select-list { display: flex; flex-direction: column; gap: 10px; }
+    .attr-check-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 16px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all .18s;
+      user-select: none;
+    }
+    .attr-check-item:hover { border-color: var(--primary-lt); background: #f5f7ff; }
+    .attr-check-item.checked { border-color: var(--primary); background: #eef2ff; }
+    .attr-check-item.disabled-check { opacity: .45; cursor: not-allowed; }
+    .attr-check-item input[type="checkbox"] { display: none; }
+    .custom-check {
+      width: 22px; height: 22px;
+      border: 2px solid var(--border);
+      border-radius: 5px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all .18s;
+    }
+    .attr-check-item.checked .custom-check {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    .custom-check svg { display: none; }
+    .attr-check-item.checked .custom-check svg { display: block; }
+    .check-attr-name { font-size: .95rem; font-weight: 500; }
+    .selection-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border-radius: 99px;
+      font-size: .9rem;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    .selection-counter.under { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .selection-counter.exact { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+    .selection-counter.over  { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+    /* ── Ratings step ── */
+    .ratings-table { width: 100%; border-collapse: collapse; }
+    .ratings-table th {
+      padding: 10px 14px;
+      font-size: .8rem;
+      font-weight: 700;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 2px solid var(--border);
+      text-align: left;
+    }
+    .ratings-table th.co-a-head { color: var(--co-a); }
+    .ratings-table th.co-b-head { color: var(--co-b); }
+    .ratings-table td { padding: 6px 14px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+    .attr-row-label { font-size: .9rem; font-weight: 600; }
+    .attr-row-sub   { font-size: .75rem; color: var(--muted); }
+    .rating-scale {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .rating-btn {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: #fff;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--muted);
+    }
+    .rating-btn:hover { border-color: var(--primary-lt); color: var(--primary); background: #eef2ff; }
+    .rating-btn.sel-a { background: var(--co-a); border-color: var(--co-a); color: #fff; }
+    .rating-btn.sel-b { background: var(--co-b); border-color: var(--co-b); color: #fff; }
+    .rating-scale-wrap { display: flex; flex-direction: column; gap: 0; }
+    .rating-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: .72rem;
+      color: var(--muted);
+      padding: 0 2px;
+      margin-top: 2px;
+      width: 210px;
+    }
+    .rating-rationale {
+      margin-top: 7px;
+      font-size: .77rem;
+      line-height: 1.5;
+      color: #4b5563;
+      max-width: 220px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border-left: 3px solid transparent;
+    }
+    .co-a-rationale { background: #eef2ff; border-color: var(--co-a); color: #1e3a5f; }
+    .co-b-rationale { background: #fff1f0; border-color: var(--co-b); color: #7f1d1d; }
+
+    /* ── Chart ── */
+    .chart-wrap {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      overflow-x: auto;
+    }
+    .chart-legend {
+      display: flex;
+      gap: 24px;
+      justify-content: center;
+      margin-top: 16px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: .88rem;
+      font-weight: 600;
+    }
+    .legend-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+    }
+    .legend-line {
+      width: 28px; height: 3px;
+      border-radius: 99px;
+    }
+
+    /* ── Discussion questions ── */
+    .discussion-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .discussion-list li {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px 16px;
+      background: #f8f9ff;
+      border-radius: 8px;
+      border-left: 4px solid var(--primary-lt);
+      font-size: .92rem;
+      line-height: 1.55;
+    }
+    .discussion-list li > span:last-child { flex: 1; }
+    .q-num {
+      font-weight: 700;
+      color: var(--primary);
+      min-width: 22px;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 26px;
+      border-radius: 8px;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all .18s;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-lt); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26,58,110,.3); }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+    .btn-secondary {
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #f5f5f5; }
+    .btn-accent {
+      background: var(--accent);
+      color: #1a1f2e;
+    }
+    .btn-accent:hover { background: #d4920a; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(240,165,0,.4); }
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 28px;
+    }
+
+    /* ── Tip box ── */
+    .tip-box {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: .86rem;
+      line-height: 1.55;
+      color: #78350f;
+      margin-bottom: 20px;
+    }
+    .tip-box .tip-icon { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+
+    /* ── Welcome hero ── */
+    .hero {
+      text-align: center;
+      padding: 40px 20px 20px;
+    }
+    .hero .badge {
+      display: inline-block;
+      background: #eef2ff;
+      color: var(--primary);
+      border: 1px solid #c7d2fe;
+      border-radius: 99px;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .8px;
+      text-transform: uppercase;
+      padding: 5px 16px;
+      margin-bottom: 20px;
+    }
+    .hero h1 {
+      font-size: 2.3rem;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1.15;
+      margin-bottom: 14px;
+    }
+    .hero .subtitle {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 560px;
+      margin: 0 auto 32px;
+      line-height: 1.65;
+    }
+    .steps-overview {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px;
+      margin: 28px 0 36px;
+      text-align: left;
+    }
+    .overview-step {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .ov-num {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1;
+      min-width: 24px;
+    }
+    .ov-text h3 { font-size: .88rem; font-weight: 700; margin-bottom: 3px; }
+    .ov-text p  { font-size: .78rem; color: var(--muted); line-height: 1.4; }
+
+    /* ── Insight callout ── */
+    .insight-box {
+      background: linear-gradient(135deg, #eef2ff 0%, #fdf4ff 100%);
+      border: 1px solid #c4b5fd;
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      margin-top: 22px;
+    }
+    .insight-box h3 { font-size: .88rem; font-weight: 700; color: #5b21b6; margin-bottom: 8px; }
+    .insight-box p  { font-size: .87rem; color: #4c1d95; line-height: 1.55; }
+
+    /* ── Competitive summary table ── */
+    .summary-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .summary-table th {
+      padding: 10px 14px;
+      background: #f8f9fa;
+      text-align: left;
+      font-size: .78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: var(--muted);
+      border-bottom: 2px solid var(--border);
+    }
+    .summary-table th.co-a-head { color: var(--co-a); }
+    .summary-table th.co-b-head { color: var(--co-b); }
+    .summary-table td { padding: 10px 14px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+    .summary-table tr:last-child td { border-bottom: none; }
+    .rating-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: .9rem;
+      color: #fff;
+    }
+    .gap-cell { font-weight: 600; }
+    .gap-pos { color: var(--success); }
+    .gap-neg { color: var(--co-b); }
+    .gap-neu { color: var(--muted); }
+
+    /* ── Debrief cards ── */
+    .debrief-list { display: flex; flex-direction: column; gap: 18px; }
+
+    .debrief-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .debrief-q-bar {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px 22px;
+      background: #f8f9ff;
+      border-bottom: 1px solid #e8eaf6;
+      cursor: pointer;
+      user-select: none;
+    }
+    .debrief-q-bar:hover { background: #eef2ff; }
+    .debrief-qnum {
+      min-width: 32px; height: 32px;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 8px;
+      font-size: .85rem;
+      font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .debrief-q-text {
+      font-size: .97rem;
+      font-weight: 600;
+      color: var(--primary);
+      line-height: 1.45;
+      flex: 1;
+    }
+    .debrief-chevron {
+      font-size: .85rem;
+      color: var(--muted);
+      flex-shrink: 0;
+      margin-top: 4px;
+      transition: transform .2s;
+    }
+    .debrief-card.open .debrief-chevron { transform: rotate(180deg); }
+
+    .debrief-body {
+      display: none;
+      padding: 20px 22px;
+    }
+    .debrief-card.open .debrief-body { display: block; }
+
+    .debrief-body p {
+      font-size: .9rem;
+      line-height: 1.7;
+      color: #374151;
+      margin-bottom: 12px;
+    }
+    .debrief-body p:last-child { margin-bottom: 0; }
+    .debrief-body strong { color: var(--text); }
+
+    .debrief-key-insight {
+      margin-top: 14px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, #eef2ff 0%, #fdf4ff 100%);
+      border: 1px solid #c4b5fd;
+      border-radius: 8px;
+      font-size: .85rem;
+      line-height: 1.6;
+      color: #4c1d95;
+    }
+    .debrief-key-insight strong { color: #3b0764; }
+
+    .debrief-completion {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-lt) 100%);
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      text-align: center;
+      color: #fff;
+      margin-top: 24px;
+    }
+    .debrief-completion h3 { font-size: 1.25rem; font-weight: 800; margin-bottom: 8px; }
+    .debrief-completion p  { font-size: .9rem; opacity: .85; line-height: 1.6; max-width: 500px; margin: 0 auto; }
+
+    /* ── Misc ── */
+    .divider { height: 1px; background: var(--border); margin: 24px 0; }
+    .text-muted { color: var(--muted); }
+    .mt-4  { margin-top: 4px; }
+    .mt-8  { margin-top: 8px; }
+    .mt-16 { margin-top: 16px; }
+    .mt-24 { margin-top: 24px; }
+    .tag {
+      display: inline-block;
+      background: #e0e7ff;
+      color: var(--primary);
+      border-radius: 99px;
+      font-size: .72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+    }
+    .print-hide { }
+    @media print { .print-hide { display: none !important; } }
+
+    /* fade in */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    main > * { animation: fadeUp .3s ease both; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">MBA <span>Strategy Lab</span> · Customer Preference Map</div>
+  <div class="step-label" id="hdr-step-label">Introduction</div>
+</header>
+<div class="progress-bar-wrap">
+  <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  <div class="step-dots" id="step-dots"></div>
+</div>
+
+<main id="app"></main>
+
+<script>
+/* ================================================================
+   DATA
+================================================================ */
+const TOTAL_STEPS = 9; // 0–8
+
+const COMPANIES = {
+  A: {
+    id: 'A',
+    name: 'VitalMetrics Health Solutions',
+    tagline: 'Measurable Health. Proven ROI.',
+    colorVar: 'var(--co-a)',
+    colorHex: '#1a3a6e',
+    headerClass: 'co-a',
+    description: `VitalMetrics Health Solutions was founded in 2009 by a team of health economists and data scientists who believed corporate wellness was long overdue for a data-driven overhaul. The company delivers employee health management programs to mid-sized and large enterprises primarily in financial services, manufacturing, and healthcare sectors.
+
+VitalMetrics operates on a per-employee-per-month (PEPM) subscription model with tiered packages. Core offerings include annual biometric screening events, a proprietary analytics dashboard for HR and benefits administrators, chronic disease management modules, and direct integration with major insurance carriers and benefits platforms. Their system ingests data from wearables, health risk assessments, and medical claims to generate population health reports and flag at-risk employee cohorts.
+
+The company's central value proposition is demonstrable cost containment. Clients typically observe a measurable slowdown in insurance premium growth within 18–24 months of full program adoption. VitalMetrics publishes an annual industry ROI benchmark report and their sales process is engineered to engage procurement teams, CFOs, and benefits directors. Contracts average 3–5 years in length, and their client renewal rate exceeds 88%.
+
+Ongoing investment is directed at expanding predictive analytics capabilities, deepening clinical partnerships for telehealth referrals, and adding compliance reporting tools for self-insured employers navigating ACA mandates.`,
+    defaultAttributes: [
+      'Reduction in insurance premium growth',
+      'Quality and depth of population health analytics',
+      'Integration with insurance carriers and benefits platforms',
+      'Biometric screening accuracy and clinical validity',
+      'Measurable employee health risk reduction over time',
+      'ACA and regulatory compliance reporting capability',
+      'Employee health data security and HIPAA compliance',
+      'Speed and ease of program implementation',
+      'Predictive analytics for at-risk employee identification',
+      'Contract pricing transparency and flexibility'
+    ],
+    attrRationale: [
+      'Core financial outcome — the primary ROI metric cited to CFOs and procurement teams.',
+      'Proprietary dashboard is a flagship feature; buyers evaluate how actionable the reporting is.',
+      'Directly cited in the description; reduces admin burden and is a hard technical requirement.',
+      'Biometric screenings are a core product component; data quality underpins the entire ROI case.',
+      'Chronic disease management and at-risk cohort flagging are central to the value proposition.',
+      'Explicitly mentioned as an active investment area for self-insured enterprise clients.',
+      'Medical claims and health data ingestion makes HIPAA compliance a non-negotiable threshold.',
+      'Procurement and CFO buyers want fast time-to-value on a 3–5 year contract commitment.',
+      'Called out as a key area of ongoing R&D investment; a differentiator for large employers.',
+      'Enterprise procurement teams negotiate on per-seat pricing, tiers, and contract terms.'
+    ],
+    // How important each attribute is to the buyer's purchase decision (1=minimal, 5=critical)
+    importanceScores: [5, 4, 4, 3, 4, 3, 3, 3, 4, 4],
+    importanceRationale: [
+      'This is the #1 purchase justification for CFOs and procurement teams. Without measurable impact on insurance premium growth, the programme cannot clear budget approval.',
+      'Benefits administrators need actionable population data to track progress and validate ROI claims internally. Reporting quality directly determines whether contract renewals are approved.',
+      'A near-universal hard requirement for enterprise procurement. Lack of integration with existing insurance and benefits systems creates manual reconciliation work that blocks adoption.',
+      'Buyers assume a baseline level of clinical accuracy, making this a threshold requirement rather than a differentiating factor. It matters, but rarely drives the final selection decision.',
+      'Demonstrating sustained reduction in health risk is the medium-term outcome that justifies multi-year renewals. A lagging indicator, but central to the client relationship beyond year one.',
+      'Essential for the large share of employers who self-insure, but largely irrelevant for fully insured clients. A compliance gap is a deal-breaker for those who need it — but not universally weighted.',
+      'A minimum procurement threshold that every serious vendor must clear. Buyers rarely differentiate between vendors once basic HIPAA compliance is confirmed.',
+      'Relevant to procurement timelines but secondary to outcome metrics. Buyers expect enterprise wellness implementations to require meaningful setup effort.',
+      'Increasingly important as large employers shift from reactive to proactive health management. A differentiating capability that commands premium pricing with analytically sophisticated buyers.',
+      'CFOs require budgetary predictability. Pricing clarity and contract flexibility are top-three decision factors in competitive procurement processes where multiple vendors are shortlisted.'
+    ],
+    // Ratings when this company is the focus (attributes are A's attribute list, indices 0–9)
+    defaultRatings: {
+      A: { 0:5, 1:5, 2:5, 3:4, 4:4, 5:5, 6:4, 7:3, 8:4, 9:3 },
+      B: { 0:2, 1:1, 2:2, 3:1, 4:2, 5:1, 6:2, 7:4, 8:1, 9:4 }
+    },
+    ratingRationale: {
+      A: [
+        '"Demonstrable cost containment" is the stated core value prop — clients see measurable premium slowdown.',
+        'Proprietary multi-source analytics dashboard is the flagship product; reporting depth is class-leading.',
+        'Explicitly stated: "direct integration with major insurance carriers and benefits platforms."',
+        'Annual biometric screening events are a core product; clinical credibility is foundational to the model.',
+        'Chronic disease management and at-risk cohort flagging directly target health risk reduction.',
+        '"Compliance reporting tools for self-insured employers navigating ACA mandates" is an active investment.',
+        'Claims and health data ingestion requires HIPAA infrastructure; this is a threshold capability.',
+        'Enterprise procurement with 3–5 year contracts implies structured — not rapid — onboarding cycles.',
+        'Predictive analytics is described as an "ongoing investment," indicating a maturing but not fully mature capability.',
+        'PEPM tiered pricing is structured and transparent, though multi-year lock-in limits renegotiation flexibility.'
+      ],
+      B: [
+        'Flourish does not operate a health data platform and makes no claims around insurance cost outcomes.',
+        'Explicitly stated: Flourish does not maintain its own health data platform — population analytics is absent.',
+        'Flourish integrates with existing HR systems but has no stated connection to insurance carriers.',
+        'Biometric screening is entirely absent from Flourish\'s model and product catalogue.',
+        'Whole-person programs may improve health indirectly, but no clinical measurement methodology is described.',
+        'Flourish operates entirely outside the insurance/ACA compliance framework — this is not in scope.',
+        'Without a health data platform, there is no clinical data infrastructure, though risk exposure is also low.',
+        'Designed to layer onto existing systems; the embedded consultant model enables a relatively smooth rollout.',
+        'No analytics capability exists; Flourish explicitly avoids building or owning a health data platform.',
+        'Annual packages with scope-based pricing offer more adaptability than rigid multi-year per-seat contracts.'
+      ]
+    }
+  },
+  B: {
+    id: 'B',
+    name: 'Flourish Workplace Wellness',
+    tagline: 'Whole People. Thriving Teams.',
+    colorVar: 'var(--co-b)',
+    colorHex: '#b92b27',
+    headerClass: 'co-b',
+    description: `Flourish Workplace Wellness was established in 2014 by a former organizational psychologist and a certified executive coach who saw a growing disconnect between clinical health programs and the lived experience of employees. Headquartered in Austin, Texas, Flourish serves clients across the technology, professional services, and consumer goods industries.
+
+Flourish's model is built around whole-person wellbeing — a philosophy that integrates physical health with mental wellness, social connection, financial resilience, and a sense of purpose at work. Their programs blend digital content libraries with live human experiences: on-site wellness workshops, live virtual mindfulness sessions, peer wellness champion networks, and personalized one-on-one lifestyle coaching engagements. Rather than maintaining its own health data platform, Flourish is designed to layer onto existing HR systems clients already use.
+
+The company goes to market primarily through Heads of People Operations, Chief Human Resources Officers, and internal culture and DEI leads. Engagements are structured as annual program packages with pricing based on headcount and scope, and Flourish assigns a dedicated Wellness Consultant to each client for the full duration of the engagement — a differentiator they call the "Embedded Partner" model.
+
+Flourish currently holds a 93% employee satisfaction rating across active client programs. Their service catalogue has recently expanded to include leadership wellbeing retreats, team resilience workshops, and a manager training series on recognizing and responding to employee burnout.`,
+    defaultAttributes: [
+      'Employee satisfaction and program engagement rates',
+      'Breadth of wellbeing dimensions covered',
+      'Quality and expertise of embedded wellness consultants',
+      'Customisation to company culture and values',
+      'Mental health support quality and accessibility',
+      'Manager and leadership wellbeing development',
+      'Impact on employee retention and engagement scores',
+      'Quality of live program experiences',
+      'Peer wellness champion network effectiveness',
+      'Ease of deployment alongside existing HR systems'
+    ],
+    attrRationale: [
+      'The headline metric: a 93% satisfaction rate is front and centre in the description — CHROs track this.',
+      'The whole-person philosophy spans physical, mental, social, financial, and purpose — breadth is the pitch.',
+      'The "Embedded Partner" model assigns a dedicated consultant per client — this is a named differentiator.',
+      'Sells through culture and DEI leads; fitting the client\'s specific culture is a core selection criterion.',
+      'Mental wellness is explicitly one of the five pillars and burnout recognition is a new service line.',
+      'Manager training series on burnout is a recent expansion — leadership development is a distinct buyer need.',
+      'CHROs and People Ops justify spend through retention and engagement survey trends, not insurance data.',
+      'On-site workshops, retreats, and live virtual sessions are the delivery mechanism — quality matters.',
+      'Peer champion networks are called out specifically; community-building is part of the value model.',
+      'Designed to layer onto existing systems rather than replace them — low IT friction is a selling point.'
+    ],
+    // How important each attribute is to the buyer's purchase decision (1=minimal, 5=critical)
+    importanceScores: [5, 4, 5, 4, 5, 4, 4, 3, 3, 3],
+    importanceRationale: [
+      'The primary KPI for CHROs and People Operations leaders. Low engagement equals programme failure; high satisfaction is the evidence presented to the board when defending the investment.',
+      'Modern CHROs expect programmes to address the whole person — physical, mental, social, financial, and purpose. Programmes covering only physical health are increasingly eliminated at the shortlisting stage.',
+      'In experience-based programmes, the quality of the human relationship IS the product. Buyer confidence in consultant expertise is the single strongest predictor of renewal and positive referral.',
+      'Generic wellness templates fail in organisations with strong culture brands. CHROs require evidence that the programme can flex to their specific values, workforce demographics, and working norms.',
+      'Mental health has become the top-priority wellbeing issue for most CHROs, accelerated by post-pandemic workforce pressures. Programmes without credible mental health support are disqualified early.',
+      'Manager behaviour is the most significant driver of employee wellbeing outcomes. CHROs who understand this actively seek programmes that develop manager capability, not just employee participation.',
+      'Retention and engagement scores are the financial metrics CHROs use to justify wellness spend to the CFO. A clear, evidenced link to these outcomes significantly accelerates budget approval.',
+      'Live experiences drive community and engagement, but their quality is difficult to assess before contract signing. Buyers typically evaluate this dimension through a pilot rather than at selection.',
+      'Peer champion networks amplify programme reach but are rarely a top-three buying criterion. Buyers value the feature without always knowing to require it — discovered rather than demanded.',
+      'Operational integration is a practical consideration resolved during implementation planning. It matters to HR operations teams but rarely influences the CHRO\'s selection decision directly.'
+    ],
+    // Ratings when this company is the focus (attributes are B's attribute list, indices 0–9)
+    defaultRatings: {
+      A: { 0:2, 1:2, 2:1, 3:2, 4:2, 5:1, 6:2, 7:2, 8:1, 9:3 },
+      B: { 0:5, 1:5, 2:5, 3:4, 4:4, 5:4, 6:3, 7:5, 8:4, 9:4 }
+    },
+    ratingRationale: {
+      A: [
+        'VitalMetrics tracks participation and biometric data, not employee satisfaction — no satisfaction metric is cited.',
+        'VitalMetrics focuses on physical health and chronic disease management only; social, financial, and purpose dimensions are absent.',
+        'VitalMetrics operates a technology platform model; there are no wellness consultants or embedded advisory roles.',
+        'Standardised PEPM tier packages do not suggest cultural customisation; the sales process targets procurement, not culture leads.',
+        'Telehealth referrals are mentioned as a partner service, but mental health is not a core programme offering.',
+        'No manager training, leadership wellbeing, or people development programmes are mentioned anywhere in the description.',
+        'VitalMetrics measures ROI as insurance cost reduction — retention and engagement survey outcomes are not part of its model.',
+        'Annual biometric screenings are the only in-person touchpoint; the primary delivery is a digital platform, not live experiences.',
+        'No peer networks, community features, or social connection tools are referenced in the VitalMetrics model.',
+        'VitalMetrics requires integration with insurance and benefits platforms — enterprise setup is more involved than a lightweight overlay.'
+      ],
+      B: [
+        'A 93% employee satisfaction rating across active clients is explicitly cited — the strongest evidence-based score in the description.',
+        'Five distinct wellbeing pillars are named: physical, mental, social, financial, and purpose — comprehensive by design.',
+        'The "Embedded Partner" model is singled out as a differentiator; dedicated consultants are assigned for the full engagement.',
+        'Goes to market through culture and DEI leads; the model is built to flex around each client\'s culture rather than impose a standard template.',
+        'Mental wellness is a named pillar; the burnout recognition training series reflects active investment in this area.',
+        'A manager training series specifically on burnout and team resilience workshops are recent additions to the catalogue.',
+        'Retention and engagement impact is a reasonable inference from CHROs\' priorities, but no quantified retention data is cited.',
+        'On-site workshops, leadership retreats, and live virtual sessions are the core delivery mechanism — experiential quality is central to the pitch.',
+        'Peer wellness champion networks are explicitly named as a programme feature, though no effectiveness benchmarks are published.',
+        'The description explicitly states the model is "designed to layer onto existing HR systems clients already use."'
+      ]
+    }
+  }
+};
+
+/* ================================================================
+   STATE
+================================================================ */
+let S = {
+  step: 0,
+  focusCompany: null,      // 'A' or 'B'
+  attributesLoadedFor: null, // tracks which company populated the attribute list
+  attributes: Array(10).fill(''),
+  selected: [],            // indices 0–9, exactly 5
+  ratings: {
+    A: {},  // { attrIndex: 1-5 }
+    B: {}
+  }
+};
+
+/* ================================================================
+   HELPERS
+================================================================ */
+function setState(updates) {
+  Object.assign(S, updates);
+  render();
+}
+
+function goTo(step) {
+  setState({ step });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function focusCompany()  { return COMPANIES[S.focusCompany]; }
+function rivalCompany()  { return COMPANIES[S.focusCompany === 'A' ? 'B' : 'A']; }
+
+function selectedAttrs() {
+  return S.selected.map(i => ({ idx: i, name: S.attributes[i] }));
+}
+
+function ratingsComplete() {
+  const attrs = S.selected;
+  return attrs.every(i => S.ratings.A[i] && S.ratings.B[i]);
+}
+
+/* ================================================================
+   PROGRESS
+================================================================ */
+function updateProgress() {
+  const pct = (S.step / (TOTAL_STEPS - 1)) * 100;
+  document.getElementById('progress-fill').style.width = pct + '%';
+
+  const labels = ['Intro', 'Companies', 'Focus', 'Attributes', 'Dimensions', 'Importance', 'Rate', 'Map', 'Debrief'];
+  document.getElementById('hdr-step-label').textContent = labels[S.step] || '';
+
+  const dots = document.getElementById('step-dots');
+  dots.innerHTML = labels.map((_, i) =>
+    `<div class="step-dot ${i < S.step ? 'done' : i === S.step ? 'active' : ''}"></div>`
+  ).join('');
+}
+
+/* ================================================================
+   RENDER DISPATCHER
+================================================================ */
+function render() {
+  updateProgress();
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  const fns = [
+    renderWelcome,
+    renderCompanies,
+    renderChooseFocus,
+    renderAttributeList,
+    renderAttributeSelect,
+    renderImportanceReview,
+    renderRatings,
+    renderPreferenceMap,
+    renderDebriefAnswers
+  ];
+  if (fns[S.step]) fns[S.step](app);
+}
+
+/* ================================================================
+   STEP 0 — WELCOME
+================================================================ */
+function renderWelcome(app) {
+  app.innerHTML = `
+    <div class="hero">
+      <div class="badge">MBA Strategy Exercise</div>
+      <h1>Customer Preference<br>Map Simulator</h1>
+      <p class="subtitle">Explore how competing firms are perceived across the attributes that drive buyer decisions — and discover what that means for strategy.</p>
+    </div>
+
+    <div class="steps-overview">
+      <div class="overview-step">
+        <div class="ov-num">1</div>
+        <div class="ov-text"><h3>Read the Brief</h3><p>Study two competing companies in the same service industry.</p></div>
+      </div>
+      <div class="overview-step">
+        <div class="ov-num">2</div>
+        <div class="ov-text"><h3>Identify Attributes</h3><p>List 10 product/service attributes that matter to buyers.</p></div>
+      </div>
+      <div class="overview-step">
+        <div class="ov-num">3</div>
+        <div class="ov-text"><h3>Select Dimensions</h3><p>Choose the 5 attributes most critical to purchase decisions.</p></div>
+      </div>
+      <div class="overview-step">
+        <div class="ov-num">4</div>
+        <div class="ov-text"><h3>Rate Both Firms</h3><p>Score each company on your 5 dimensions (1 = Poor, 5 = Excellent).</p></div>
+      </div>
+      <div class="overview-step">
+        <div class="ov-num">5</div>
+        <div class="ov-text"><h3>Analyze the Map</h3><p>Read the preference map and reflect on competitive positioning.</p></div>
+      </div>
+    </div>
+
+    <div style="text-align:center;">
+      <button class="btn btn-accent" style="font-size:1.05rem;padding:14px 36px;" onclick="goTo(1)">
+        Begin Exercise →
+      </button>
+    </div>
+  `;
+}
+
+/* ================================================================
+   STEP 1 — COMPANY DESCRIPTIONS
+================================================================ */
+function renderCompanies(app) {
+  const mkCard = (co) => `
+    <div class="company-card">
+      <div class="company-card-header ${co.headerClass}">
+        <div class="co-badge">Company ${co.id}</div>
+        <h2>${co.name}</h2>
+        <div class="tagline">"${co.tagline}"</div>
+      </div>
+      <div class="company-card-body">
+        <p>${co.description}</p>
+      </div>
+    </div>
+  `;
+
+  app.innerHTML = `
+    <div class="step-header">
+      <div class="eyebrow">Step 1 of 5</div>
+      <h1>Meet the Companies</h1>
+      <p>Both companies operate in the <strong>corporate employee wellness services</strong> industry. Read each profile carefully before proceeding — the details matter.</p>
+    </div>
+
+    <div class="tip-box">
+      <span class="tip-icon">💡</span>
+      <span>As you read, think about <strong>who makes the purchase decision</strong> at a typical client company and <strong>what outcomes they care about most</strong>. These clues will shape your attribute list.</span>
+    </div>
+
+    <div class="company-grid">
+      ${mkCard(COMPANIES.A)}
+      ${mkCard(COMPANIES.B)}
+    </div>
+
+    <div class="btn-row print-hide">
+      <button class="btn btn-secondary" onclick="goTo(0)">← Back</button>
+      <button class="btn btn-primary" onclick="goTo(2)">Continue →</button>
+    </div>
+  `;
+}
+
+/* ================================================================
+   STEP 2 — CHOOSE FOCUS COMPANY
+================================================================ */
+function renderChooseFocus(app) {
+  const mkCard = (co) => {
+    const sel = S.focusCompany === co.id;
+    return `
+      <div class="choose-card ${sel ? 'selected-' + co.id.toLowerCase() : ''}"
+           onclick="selectFocus('${co.id}')">
+        <div class="company-card-header ${co.headerClass}" style="padding:22px 24px 18px;">
+          <div class="co-badge">Company ${co.id}</div>
+          <h2 style="font-size:1.25rem;">${co.name}</h2>
+          <div class="tagline">"${co.tagline}"</div>
+        </div>
+        <div style="padding:14px 22px;background:#fff;display:flex;align-items:center;gap:10px;">
+          <div style="width:22px;height:22px;border-radius:50%;border:2px solid ${co.colorHex};
+                      display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            ${sel ? `<div style="width:12px;height:12px;border-radius:50%;background:${co.colorHex};"></div>` : ''}
+          </div>
+          <span style="font-size:.9rem;color:#374151;">
+            ${sel ? '<strong>Selected</strong> — you will analyze this company' : 'Click to select'}
+          </span>
+        </div>
+      </div>
+    `;
+  };
+
+  const canContinue = S.focusCompany !== null;
+
+  app.innerHTML = `
+    <div class="step-header">
+      <div class="eyebrow">Step 2 of 5</div>
+      <h1>Choose Your Focus Company</h1>
+      <p>Select the company you will analyze. You will identify the service attributes that drive purchase decisions for <em>this</em> company's target customers. You will then rate <strong>both</strong> companies on those dimensions.</p>
+    </div>
+
+    <div class="company-grid">${mkCard(COMPANIES.A)}${mkCard(COMPANIES.B)}</div>
+
+    <div class="btn-row print-hide">
+      <button class="btn btn-secondary" onclick="goTo(1)">← Back</button>
+      <button class="btn btn-primary" ${canContinue ? '' : 'disabled'} onclick="goTo(3)">Continue →</button>
+    </div>
+  `;
+}
+
+window.selectFocus = function(id) {
+  if (id === S.attributesLoadedFor) {
+    // Same company re-selected — just update focus, keep any edits
+    setState({ focusCompany: id });
+    return;
+  }
+  // New company selected — load suggested attributes AND default ratings, clear selections
+  const co = COMPANIES[id];
+  setState({
+    focusCompany: id,
+    attributesLoadedFor: id,
+    attributes: [...co.defaultAttributes],
+    selected: [],
+    ratings: {
+      A: { ...co.defaultRatings.A },
+      B: { ...co.defaultRatings.B }
+    }
+  });
+};
+
+/* ================================================================
+   STEP 3 — LIST 10 ATTRIBUTES
+================================================================ */
+function renderAttributeList(app) {
+  const co = focusCompany();
+  const filled = S.attributes.filter(a => a.trim().length > 0).length;
+  const allFilled = filled === 10;
+  const rationale = co.attrRationale || [];
+
+  const inputs = S.attributes.map((val, i) => {
+    const hint = rationale[i] || '';
+    return `
+    <div class="attr-input-wrap">
+      <div class="attr-input-row">
+        <div class="attr-num">${i + 1}</div>
+        <input type="text"
+               class="${val.trim() ? 'filled' : ''}"
+               value="${escHtml(val)}"
+               placeholder="Enter a service attribute…"
+               maxlength="80"
+               onchange="updateAttr(${i}, this.value)"
+               oninput="updateAttr(${i}, this.value)" />
+        ${hint ? `<button class="hint-btn" title="${escHtml(hint)}" onclick="showHint(this, ${i})">?</button>` : ''}
+      </div>
+      <div class="hint-bubble" id="hint-${i}" style="display:none;">${escHtml(hint)}</div>
+    </div>
+  `}).join('');
+
+  app.innerHTML = `
+    <div class="step-header">
+      <div class="eyebrow">Step 3 of 5</div>
+      <h1>Identify Service Attributes</h1>
+      <p>Below are <strong>10 service attributes</strong> pre-suggested based on <strong style="color:${co.colorHex}">${co.name}</strong>'s business model and the buyers most likely to purchase their services. Review each one critically — edit or replace any you disagree with.</p>
+    </div>
+
+    <div class="tip-box">
+      <span class="tip-icon">💡</span>
+      <span>Each attribute reflects a specific dimension of value a <strong>buyer evaluates at purchase</strong> — drawn from the company's value proposition, delivery model, and sales process. Click <strong>?</strong> on any attribute to see the reasoning behind it.</span>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
+        <div>
+          <h3 style="font-size:1rem;font-weight:700;">Suggested attributes for <span style="color:${co.colorHex}">${co.name}</span></h3>
+          <p style="font-size:.8rem;color:var(--muted);margin-top:3px;">Edit freely — these are starting points, not answers.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="attr-counter" style="font-size:.82rem;color:${allFilled ? 'var(--success)' : 'var(--muted)'};">
+            ${filled}/10 filled
+          </span>
+          <button class="btn btn-secondary" style="padding:6px 14px;font-size:.82rem;"
+                  onclick="resetAttributes()">↺ Reset to suggestions</button>
+        </div>
+      </div>
+      <div class="attr-list">${inputs}</div>
+    </div>
+
+    <div class="btn-row print-hide">
+      <button class="btn btn-secondary" onclick="goTo(2)">← Back</button>
+      <button class="btn btn-primary" ${allFilled ? '' : 'disabled'} id="attr-continue-btn" onclick="goTo(4)">
+        Continue →
+      </button>
+    </div>
+  `;
+}
+
+window.updateAttr = function(i, val) {
+  const attrs = [...S.attributes];
+  attrs[i] = val;
+  S.attributes = attrs;
+  const filled = attrs.filter(a => a.trim().length > 0).length;
+  // Update continue button
+  const btn = document.getElementById('attr-continue-btn');
+  if (btn) btn.disabled = filled < 10;
+  // Update input highlight
+  const inputs = document.querySelectorAll('.attr-input-row input');
+  if (inputs[i]) inputs[i].className = val.trim() ? 'filled' : '';
+  // Update counter
+  const counter = document.getElementById('attr-counter');
+  if (counter) {
+    counter.textContent = filled + '/10 filled';
+    counter.style.color = filled === 10 ? 'var(--success)' : 'var(--muted)';
+  }
+};
+
+window.showHint = function(btn, i) {
+  const bubble = document.getElementById('hint-' + i);
+  if (!bubble) return;
+  const isOpen = bubble.style.display !== 'none';
+  // Close all open bubbles first
+  document.querySelectorAll('.hint-bubble').forEach(b => b.style.display = 'none');
+  document.querySelectorAll('.hint-btn').forEach(b => b.classList.remove('active'));
+  if (!isOpen) {
+    bubble.style.display = 'block';
+    btn.classList.add('active');
+  }
+};
+
+window.resetAttributes = function() {
+  const co = focusCompany();
+  if (!co) return;
+  S.attributes = [...co.defaultAttributes];
+  S.selected = [];
+  S.ratings = { A: { ...co.defaultRatings.A }, B: { ...co.defaultRatings.B } };
+  render();
+};
+
+/* ================================================================
+   STEP 4 — SELECT 5 DIMENSIONS
+================================================================ */
+function renderAttributeSelect(app) {
+  const co = focusCompany();
+  const count = S.selected.length;
+  const exact = count === 5;
+  const counterClass = count < 5 ? 'under' : count === 5 ? 'exact' : 'over';
+  const counterMsg = count < 5
+    ? `Select ${5 - count} more`
+    : count === 5
+    ? '✓ Exactly 5 selected'
+    : `Deselect ${count - 5} — too many chosen`;
+
+  const items = S.attributes.map((attr, i) => {
+    const checked = S.selected.includes(i);
+    const disabled = !checked && count >= 5;
+    return `
+      <div class="attr-check-item ${checked ? 'checked' : ''} ${disabled ? 'disabled-check' : ''}"
+           onclick="${disabled ? '' : `toggleSelect(${i})`}">
+        <div class="custom-check">
+          <svg width="12" height="10" viewBox="0 0 12 10" fill="none">
+            <path d="M1 5l3.5 3.5L11 1" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="check-attr-name">${escHtml(attr)}</span>
+      </div>
+    `;
+  }).join('');
+
+  app.innerHTML = `
+    <div class="step-header">
+      <div class="eyebrow">Step 4 of 5</div>
+      <h1>Select 5 Key Dimensions</h1>
+      <p>From your 10 attributes, choose the <strong>5 that most strongly drive purchase decisions</strong> for <strong style="color:${co.colorHex}">${co.name}</strong>'s target buyers. These will form the axes of your preference map.</p>
+    </div>
+
+    <div class="tip-box">
+      <span class="tip-icon">🎯</span>
+      <span>Prioritize attributes that are <strong>important to the buyer</strong>, not just where one company excels. A dimension only matters if customers care about it when deciding to buy.</span>
+    </div>
+
+    <div class="card">
+      <div class="selection-counter ${counterClass}">${counterMsg}</div>
+      <div class="attr-select-list">${items}</div>
+    </div>
+
+    <div class="btn-row print-hide">
+      <button class="btn btn-secondary" onclick="goTo(3)">← Back</button>
+      <button class="btn btn-primary" ${exact ? '' : 'disabled'} onclick="goTo(5)">Continue →</button>
+    </div>
+  `;
+}
+
+window.toggleSelect = function(i) {
+  let sel = [...S.selected];
+  if (sel.includes(i)) {
+    sel = sel.filter(x => x !== i);
+  } else if (sel.length < 5) {
+    sel.push(i);
+  }
+  setState({ selected: sel });
+};
+
+/* ================================================================
+   STEP 5 — DIMENSION IMPORTANCE REVIEW
+================================================================ */
+function renderImportanceReview(app) {
+  const co = focusCompany();
+  const attrs = selectedAttrs();
+  const scores = co ? co.importanceScores : [];
+  const rationale = co ? co.importanceRationale : [];
+
+  const impLabel = s => s === 5 ? 'Critical' : s === 4 ? 'High' : s === 3 ? 'Moderate' : s === 2 ? 'Low' : 'Minimal';
+  const impClass = s => s === 5 ? 'imp-critical' : s === 4 ? 'imp-high' : 'imp-moderate';
+  const dots = s => [1,2,3,4,5].map(i =>
+    `<span class="imp-dot ${i <= s ? 'filled' : ''}"></span>`
+  ).join('');
+
+  // Sort by importance descending to detect top ones
+  const topScore = Math.max(...attrs.map(({idx}) => scores[idx] || 3));
+
+  const cards = attrs.map(({ idx, name }) => {
+    const score = scores[idx] || 3;
+    const hint  = rationale[idx] || '';
+    const isTop = score === topScore && score >= 4;
+    return `
+      <div class="imp-card ${impClass(score)} ${isTop ? 'imp-top' : ''}">
+        <div class="imp-card-left">
+          <div class="imp-score-wrap">
+            <div class="imp-dots">${dots(score)}</div>
+            <div class="imp-label-badge imp-badge-${impClass(score)}">${impLabel(score)}</div>
+          </div>
+          ${isTop ? '<div class="imp-star-badge">★ Key Driver</div>' : ''}
+        </div>
+        <div class="imp-card-body">
+          <div class="imp-attr-name">${escHtml(name)}</div>
+          <div class="imp-attr-hint">${escHtml(hint)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  app.innerHTML = `
+    <div class="step-header">
+      <div class="eyebrow">Before You Rate</div>
+      <h1>Dimension Importance Analysis</h1>
+      <p>Before scoring both companies, consider how much weight <strong style="color:${co.colorHex}">${co.name}</strong>'s typical buyer places on each of your selected dimensions. Dimensions marked <strong>★ Key Driver</strong> are the most decisive in the purchase decision.</p>
+    </div>
+
+    <div class="tip-box">
+      <span class="tip-icon">📐</span>
+      <span>Importance measures how much a <strong>buyer cares</strong> about a dimension at the point of purchase — independent of how well any company performs on it. A high-importance dimension where one company is clearly stronger is where the competitive battle is won or lost.</span>
+    </div>
+
+    <div class="imp-scale-legend">
+      <span class="imp-legend-item"><span class="imp-dot filled"></span><span class="imp-dot filled"></span><span class="imp-dot filled"></span><span class="imp-dot filled"></span><span class="imp-dot filled"></span> Critical (5)</span>
+      <span class="imp-legend-item"><span class="imp-dot filled"></span><span class="imp-dot filled"></span><span class="imp-dot filled"></span><span class="imp-dot filled"></span><span class="imp-dot"></span> High (4)</span>
+      <span class="imp-legend-item"><span class="imp-dot filled"></span><span class="imp-dot filled"></span><span class="imp-dot filled"></span><span class="imp-dot"></span><span class="imp-dot"></span> Moderate (3)</span>
+    </div>
+
+    <div class="imp-cards">${cards}</div>
+
+    <div class="insight-box mt-24">
+      <h3>💡 Strategic Implication</h3>
+      <p>When you score both companies in the next step, pay special attention to how they compare on the <strong>★ Key Driver</strong> dimensions. A company that leads on high-importance attributes — even if it trails elsewhere — holds the stronger competitive position in the eyes of this buyer.</p>
+    </div>
+
+    <div class="btn-row print-hide">
+      <button class="btn btn-secondary" onclick="goTo(4)">← Back</button>
+      <button class="btn btn-primary" onclick="goTo(6)">Continue to Rating →</button>
+    </div>
+  `;
+}
+
+/* ================================================================
+   STEP 6 — RATE BOTH COMPANIES
+================================================================ */
+function renderRatings(app) {
+  const coA = COMPANIES.A;
+  const coB = COMPANIES.B;
+  const focusCo = focusCompany();
+  const attrs = selectedAttrs();
+  const complete = ratingsComplete();
+  const rationale = focusCo ? focusCo.ratingRationale : null;
+
+  const rows = attrs.map(({ idx, name }) => {
+    const rA = S.ratings.A[idx] || 0;
+    const rB = S.ratings.B[idx] || 0;
+    const hintA = rationale ? (rationale.A[idx] || '') : '';
+    const hintB = rationale ? (rationale.B[idx] || '') : '';
+
+    const scaleA = [1,2,3,4,5].map(v =>
+      `<button class="rating-btn ${rA === v ? 'sel-a' : ''}"
+               onclick="setRating('A',${idx},${v})">${v}</button>`
+    ).join('');
+
+    const scaleB = [1,2,3,4,5].map(v =>
+      `<button class="rating-btn ${rB === v ? 'sel-b' : ''}"
+               onclick="setRating('B',${idx},${v})">${v}</button>`
+    ).join('');
+
+    return `
+      <tr>
+        <td>
+          <div class="attr-row-label">${escHtml(name)}</div>
+        </td>
+        <td>
+          <div class="rating-scale-wrap">
+            <div class="rating-scale">${scaleA}</div>
+            <div class="rating-labels"><span>Poor</span><span>Excellent</span></div>
+            ${hintA ? `<div class="rating-rationale co-a-rationale">${escHtml(hintA)}</div>` : ''}
+          </div>
+        </td>
+        <td>
+          <div class="rating-scale-wrap">
+            <div class="rating-scale">${scaleB}</div>
+            <div class="rating-labels"><span>Poor</span><span>Excellent</span></div>
+            ${hintB ? `<div class="rating-rationale co-b-rationale">${escHtml(hintB)}</div>` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  app.innerHTML = `
+    <div class="step-header">
+      <div class="eyebrow">Step 5 of 5</div>
+      <h1>Rate Both Companies</h1>
+      <p>Ratings have been pre-assigned based on evidence in the company profiles. Review each one — the reasoning is shown beneath every score. Adjust any rating you disagree with.</p>
+    </div>
+
+    <div class="tip-box">
+      <span class="tip-icon">⚖️</span>
+      <span>Each rating reflects what the company descriptions <strong>actually evidence</strong>, not assumed capability. A rating of 1 means the company has no stated competency on that dimension; 5 means it is a core, explicitly described strength.</span>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+      <button class="btn btn-secondary" style="padding:7px 16px;font-size:.83rem;"
+              onclick="resetRatings()">↺ Reset to suggested ratings</button>
+    </div>
+
+    <div class="card" style="overflow-x:auto;padding:0;">
+      <table class="ratings-table">
+        <thead>
+          <tr>
+            <th style="width:180px;">Attribute</th>
+            <th class="co-a-head" style="min-width:240px;">${coA.name}</th>
+            <th class="co-b-head" style="min-width:240px;">${coB.name}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+
+    <div class="btn-row print-hide">
+      <button class="btn btn-secondary" onclick="goTo(5)">← Back</button>
+      <button class="btn btn-primary" ${complete ? '' : 'disabled'} onclick="goTo(7)">
+        View Preference Map →
+      </button>
+    </div>
+  `;
+}
+
+window.setRating = function(company, attrIdx, val) {
+  const ratings = JSON.parse(JSON.stringify(S.ratings));
+  ratings[company][attrIdx] = val;
+  setState({ ratings });
+};
+
+window.resetRatings = function() {
+  const co = focusCompany();
+  if (!co) return;
+  setState({
+    ratings: {
+      A: { ...co.defaultRatings.A },
+      B: { ...co.defaultRatings.B }
+    }
+  });
+};
+
+/* ================================================================
+   STEP 6 — PREFERENCE MAP
+================================================================ */
+function renderPreferenceMap(app) {
+  const coA = COMPANIES.A;
+  const coB = COMPANIES.B;
+  const attrs = selectedAttrs();
+
+  // Build chart SVG
+  const svgStr = buildChartSVG(attrs);
+
+  // Summary table data
+  const summaryRows = attrs.map(({ idx, name }) => {
+    const rA = S.ratings.A[idx];
+    const rB = S.ratings.B[idx];
+    const diff = rA - rB;
+    const diffStr = diff > 0 ? `+${diff}` : `${diff}`;
+    const diffClass = diff > 0 ? 'gap-pos' : diff < 0 ? 'gap-neg' : 'gap-neu';
+    const bgA = ratingColor(rA, coA.colorHex);
+    const bgB = ratingColor(rB, coB.colorHex);
+    return `
+      <tr>
+        <td><strong>${escHtml(name)}</strong></td>
+        <td><span class="rating-pill" style="background:${bgA}">${rA}</span></td>
+        <td><span class="rating-pill" style="background:${bgB}">${rB}</span></td>
+        <td class="gap-cell ${diffClass}">${diffStr}</td>
+      </tr>
+    `;
+  }).join('');
+
+  // Insight: where does the focus company lead / trail?
+  const focusCo = focusCompany();
+  const rival   = rivalCompany();
+  const leads   = attrs.filter(({ idx }) => S.ratings[focusCo.id][idx] > S.ratings[rival.id][idx]);
+  const trails  = attrs.filter(({ idx }) => S.ratings[focusCo.id][idx] < S.ratings[rival.id][idx]);
+  const ties    = attrs.filter(({ idx }) => S.ratings[focusCo.id][idx] === S.ratings[rival.id][idx]);
+
+  app.innerHTML = `
+    <div class="step-header">
+      <div class="eyebrow">Analysis Results</div>
+      <h1>Customer Preference Map</h1>
+      <p>The map below plots both companies across your 5 selected dimensions. Crossing lines indicate trade-offs — where one firm's strengths are another's weaknesses.</p>
+    </div>
+
+    <div class="chart-wrap">
+      ${svgStr}
+      <div class="chart-legend">
+        <div class="legend-item">
+          <div class="legend-dot" style="background:${coA.colorHex}"></div>
+          <div class="legend-line" style="background:${coA.colorHex}"></div>
+          ${coA.name}
+        </div>
+        <div class="legend-item">
+          <div class="legend-dot" style="background:${coB.colorHex}"></div>
+          <div class="legend-line" style="background:${coB.colorHex};border-top:2px dashed ${coB.colorHex};height:0;border-radius:0;"></div>
+          ${coB.name}
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Summary table -->
+    <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:14px;">Ratings at a Glance</h2>
+    <div class="card" style="padding:0;overflow:hidden;">
+      <table class="summary-table">
+        <thead>
+          <tr>
+            <th>Attribute</th>
+            <th class="co-a-head">${coA.name}</th>
+            <th class="co-b-head">${coB.name}</th>
+            <th>Gap (A − B)</th>
+          </tr>
+        </thead>
+        <tbody>${summaryRows}</tbody>
+      </table>
+    </div>
+
+    <!-- Insight callout -->
+    <div class="insight-box mt-24">
+      <h3>🔍 Quick Pattern Summary</h3>
+      <p>
+        <strong>${focusCo.name}</strong> leads on
+        ${leads.length > 0 ? leads.map(a => `<em>${escHtml(a.name)}</em>`).join(', ') : '<em>no dimensions</em>'};
+        trails on
+        ${trails.length > 0 ? trails.map(a => `<em>${escHtml(a.name)}</em>`).join(', ') : '<em>no dimensions</em>'};
+        and ties on
+        ${ties.length > 0 ? ties.map(a => `<em>${escHtml(a.name)}</em>`).join(', ') : '<em>none</em>'}.
+        ${leads.length > trails.length
+          ? ' Overall, it holds a perceived advantage on more of the dimensions you identified as critical.'
+          : leads.length < trails.length
+          ? ' Overall, it is perceived as weaker on more critical dimensions — a strategic gap worth examining.'
+          : ' The overall ratings are roughly balanced — differentiation may depend on which dimensions specific buyers weight most.'}
+      </p>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Discussion Questions -->
+    <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:4px;">📚 Discussion Questions</h2>
+    <p class="text-muted mt-4" style="font-size:.88rem;margin-bottom:16px;">Use these prompts for class discussion or individual reflection.</p>
+    <ul class="discussion-list">
+      <li><span class="q-num">Q1</span><span>What does the shape of the two lines tell you about how each company has chosen to compete? Are there attributes where they appear to have made deliberate trade-offs?</span></li>
+      <li><span class="q-num">Q2</span><span>Where do the lines cross on the map? What is the strategic significance of a crossover point?</span></li>
+      <li><span class="q-num">Q3</span><span>Who is the primary buyer at a client company for each firm — and does the preference map reflect what <em>that</em> buyer would care about most?</span></li>
+      <li><span class="q-num">Q4</span><span>If you were advising ${focusCo.name}, which one or two attributes would you target for improvement, and why? What investment would that require?</span></li>
+      <li><span class="q-num">Q5</span><span>Are the two companies really in direct competition, or are they serving different buyer segments within the same industry? What evidence supports your view?</span></li>
+      <li><span class="q-num">Q6</span><span>How might the preference map look different if rated by a <em>CFO</em> vs. a <em>CHRO</em> at the same client company? What does that imply for each firm's go-to-market strategy?</span></li>
+    </ul>
+
+    <div class="btn-row print-hide">
+      <button class="btn btn-secondary" onclick="goTo(6)">← Adjust Ratings</button>
+      <button class="btn btn-secondary" onclick="window.print()">🖨 Print / Save</button>
+      <button class="btn btn-primary" onclick="goTo(8)">View Discussion Answers →</button>
+      <button class="btn btn-accent" onclick="restartExercise()">↺ Start Over</button>
+    </div>
+  `;
+}
+
+/* ================================================================
+   STEP 8 — DISCUSSION ANSWERS DEBRIEF
+================================================================ */
+function renderDebriefAnswers(app) {
+  const focusCo  = focusCompany();
+  const rival    = rivalCompany();
+  const attrs    = selectedAttrs();
+  const impS     = focusCo ? focusCo.importanceScores : [];
+  const rOf      = (co, idx) => S.ratings[co][idx] || 0;
+
+  const leads  = attrs.filter(({idx}) => rOf(focusCo.id,idx) > rOf(rival.id,idx));
+  const trails = attrs.filter(({idx}) => rOf(focusCo.id,idx) < rOf(rival.id,idx));
+  const ties   = attrs.filter(({idx}) => rOf(focusCo.id,idx) === rOf(rival.id,idx));
+
+  const trailsByImp = [...trails].sort((a,b) => (impS[b.idx]||3)-(impS[a.idx]||3));
+  const topGap      = trailsByImp[0];
+  const linesCross  = leads.length > 0 && trails.length > 0;
+  const fIsA        = focusCo.id === 'A'; // VitalMetrics is A
+
+  // Helper: list attribute names as italic comma-separated
+  const nameList = arr => arr.length
+    ? arr.map(a=>`<em>${escHtml(a.name)}</em>`).join(', ')
+    : '<em>none in this selection</em>';
+
+  // ── Build the 6 Q&A objects ───────────────────────────────────
+  const qas = [
+
+    // Q1 — Shape of the lines
+    { q: 'What does the shape of the two lines tell you about how each company has chosen to compete? Are there attributes where they appear to have made deliberate trade-offs?',
+      a: `<p>The shape of each profile is a fingerprint of strategic intent. <strong>${focusCo.name}</strong> scores ${leads.length >= trails.length ? 'consistently to the right — higher' : 'lower'} on ${nameList(leads.length >= trails.length ? leads : trails)} — attributes that sit at the centre of its value proposition. <strong>${rival.name}</strong>'s line runs ${leads.length >= trails.length ? 'to the left on the same dimensions' : 'to the right'}, not because it is less capable in an absolute sense, but because it has invested its capabilities in a completely different direction.</p>
+      <p>${linesCross
+        ? `The lines cross between dimensions, marking the precise point where the competitive dynamic reverses. Above the crossover, ${focusCo.name} holds the stronger position; below it, ${rival.name} does. This is the visual signature of two firms competing on genuinely different axes of value.`
+        : `On this particular attribute set, the lines do not cross — ${leads.length >= trails.length ? focusCo.name : rival.name} holds a consistent advantage throughout. This is expected when the dimensions are drawn from a single firm's core value proposition. A crossover typically emerges when the selected attributes span both companies' strengths.`
+      }</p>`,
+      insight: `<strong>The strategic take:</strong> A company that consistently scores right on its own attribute set, and left on its competitor's, has achieved genuine focus — the rarest and most defensible competitive position.`
+    },
+
+    // Q2 — Crossover points
+    { q: 'Where do the lines cross on the map? What is the strategic significance of a crossover point?',
+      a: `<p>${linesCross
+        ? `In this map the lines cross in the region of ${nameList(ties.length ? ties : [trails[0]||leads[0]])}, where ${focusCo.name}'s advantage transitions to a disadvantage (or vice versa). This transition point is strategically significant: it defines the boundary of each firm's competitive territory.`
+        : `On this map the two lines do not cross — the profiles are consistently separated throughout. This outcome is common when the selected attributes are all drawn from one company's value proposition. To produce a crossing, you would need to mix attributes from both firms' strengths in the same five dimensions.`
+      }</p>
+      <p>A crossover point on a preference map marks the transition from one company's zone of advantage to the other's. Buyers who weight the attributes above the crossing most heavily will evaluate one firm as stronger; buyers who weight those below it will favour the other. For sales and positioning strategy, identifying which buyer weights which attributes — and therefore which side of the crossover they naturally sit on — is the central competitive question.</p>
+      <p>When a market has significant crossovers, it typically signals that <strong>buyer segmentation</strong> matters more than overall product superiority. Neither firm "wins" the market — they each win the buyers who come to the evaluation from the right side of the line.</p>`,
+      insight: `<strong>The strategic take:</strong> Crossover points are not weaknesses — they are market boundaries. Knowing where yours is tells you exactly which buyers to pursue and which to let your competitor have.`
+    },
+
+    // Q3 — Primary buyer
+    { q: `Who is the primary buyer at a client company for each firm — and does the preference map reflect what that buyer would care about most?`,
+      a: `<p><strong>VitalMetrics Health Solutions</strong> sells primarily to the Chief Financial Officer, VP of Benefits, or procurement director — decision-makers evaluated on cost containment, budget performance, and regulatory compliance. The attributes that dominate VitalMetrics' profile (insurance ROI, data analytics, carrier integration, compliance reporting) are precisely the criteria this buyer uses at the point of purchase.</p>
+      <p><strong>Flourish Workplace Wellness</strong> sells primarily to the Chief Human Resources Officer, Head of People Operations, or internal culture and DEI leads — decision-makers evaluated on talent outcomes, engagement scores, and workplace culture. Flourish's attribute set (employee satisfaction, consultant quality, mental health support, cultural customisation) mirrors this buyer's evaluation criteria exactly.</p>
+      <p>The critical insight is that these are often <strong>different people within the same client organisation</strong>. When a company evaluates wellness vendors, its CFO and its CHRO may both have input — but they are assessing the purchase on incompatible criteria. Each company has been engineered for one of these evaluators.</p>`,
+      insight: `<strong>The strategic take:</strong> The most important question before building any preference map is: whose preferences are we mapping? The answer determines which attributes belong on the axes — and which firm wins.`
+    },
+
+    // Q4 — Improvement recommendations
+    { q: `If you were advising ${focusCo.name}, which one or two attributes would you target for improvement, and why? What investment would that require?`,
+      a: trails.length > 0
+        ? `<p>The most strategically significant gap for <strong>${focusCo.name}</strong> on this map is <strong>${escHtml(topGap.name)}</strong>, where it scores ${rOf(focusCo.id,topGap.idx)} against ${rival.name}'s ${rOf(rival.id,topGap.idx)}. This dimension carries a ${impS[topGap.idx]>=5?'Critical':impS[topGap.idx]>=4?'High':'Moderate'} importance rating, meaning it meaningfully influences the purchase decision — not just product perception.</p>
+        <p>However, before recommending investment to close this gap, the correct question is: <strong>does this dimension actually belong to ${focusCo.name}'s buyer?</strong> ${fIsA
+          ? `VitalMetrics' buyer — the CFO and benefits director — evaluates on financial and operational outcomes. If the gap sits on a dimension the CFO actively evaluates, closing it is a high-priority investment. If it sits on a dimension the CFO barely weights (e.g., employee experience), then investing to close it may actually confuse the company's positioning without winning new business.`
+          : `Flourish's buyer — the CHRO and People Operations lead — evaluates on experience, engagement, and culture outcomes. If the trailing dimension is one a CHRO actively prioritises, closing it is essential. If it belongs to a procurement or finance frame of reference, chasing it would misallocate resource and blur Flourish's positioning.`
+        }</p>
+        <p>${trails.length > 1
+          ? `The second highest-priority gap falls on <em>${escHtml(trailsByImp[1]?.name||'')}</em>. Rather than targeting both simultaneously, the stronger strategic move is to dominate the one gap that overlaps most directly with the top-importance dimensions of the core buyer persona.`
+          : `With only one trailing dimension identified, the investment case is straightforward — provided the gap sits on a dimension the core buyer weights. If it does not, ${focusCo.name} is better served by deepening its leads on ${nameList(leads.slice(0,2))} than closing a gap the buyer may not notice.`
+        }</p>`
+        : `<p><strong>${focusCo.name}</strong> leads or ties on every dimension in this selection — there are no trailing scores to target. This is the expected outcome when the five dimensions are drawn entirely from the company's home attribute set.</p>
+        <p>The more revealing exercise is to ask: <em>what would the map look like if built on the competitor's attribute set?</em> For ${fIsA ? "VitalMetrics, switching to Flourish's dimensions (employee satisfaction, consultant quality, cultural fit, mental health support) would expose significant gaps." : "Flourish, switching to VitalMetrics' dimensions (insurance ROI, analytics depth, carrier integration, compliance reporting) would expose the areas where it does not compete."} Those gaps represent the boundaries of the firm's strategic choice — not weaknesses to fix, but deliberate trade-offs to understand.</p>`,
+      insight: `<strong>The strategic take:</strong> The best improvement targets are not simply where the gap is largest — they are where the gap is largest <em>on dimensions your specific buyer actually evaluates</em>. Improving on dimensions your buyer doesn't weight is expensive and invisible.`
+    },
+
+    // Q5 — Direct competition?
+    { q: 'Are the two companies really in direct competition, or are they serving different buyer segments within the same industry? What evidence supports your view?',
+      a: `<p>These two companies are not in conventional direct competition. They occupy the same broad category — corporate employee wellness services — but they are solving different problems for different people within the same client organisations.</p>
+      <p><strong>VitalMetrics</strong> is fundamentally a cost-management and compliance tool. Its value is denominated in hard financial outcomes: measurable slowdown in insurance premium growth, health risk reduction over time, ACA compliance automation. Its natural buyer is a procurement or finance professional evaluated on cost and risk.</p>
+      <p><strong>Flourish</strong> is fundamentally a culture and talent management tool. Its value is denominated in people outcomes: engagement and satisfaction scores, manager development, community, purpose. Its natural buyer is a people operations professional evaluated on retention and organisational health.</p>
+      <p>A single client organisation could — and many do — purchase both, deploying them for entirely different purposes. They become substitutes only when a budget constraint forces a binary choice. In that scenario, the outcome is decided not by product quality, but by <strong>which buyer persona controls the purchasing decision.</strong></p>`,
+      insight: `<strong>The strategic take:</strong> The sharpest competitive battles are rarely between firms with identical positioning. They are between different articulations of value competing for the same constrained budget — won or lost based on who owns the conversation with the decision-maker.`
+    },
+
+    // Q6 — CFO vs CHRO
+    { q: 'How might the preference map look different if rated by a CFO vs. a CHRO at the same client company? What does that imply for each firm\'s go-to-market strategy?',
+      a: `<p>A <strong>CFO</strong> evaluating both companies on ${fIsA ? "VitalMetrics'" : "Flourish's"} attribute set would produce an even more extreme version of the map you have built — assigning near-maximum scores to ${fIsA ? 'VitalMetrics' : 'Flourish'} on every financial and operational dimension, and near-minimum scores to the other firm. The CFO would not penalise ${fIsA ? 'VitalMetrics' : 'Flourish'} on dimensions like employee satisfaction or consultant quality — those simply would not register as evaluation criteria.</p>
+      <p>A <strong>CHRO</strong> evaluating the same two companies on the same attribute set would produce a significantly different map. For ${fIsA ? "VitalMetrics'" : "Flourish's"} attributes, the CHRO might score the compliance and analytics dimensions 2 or 3 for both firms — not because they assessed the companies differently, but because they discount the importance of those dimensions entirely when evaluating wellness vendors.</p>
+      <p>The implication for go-to-market strategy is direct: <strong>VitalMetrics should always lead with the CFO or Benefits Director</strong>, and should frame its value in financial and operational language. Entering a sales process where the CHRO is the primary evaluator puts VitalMetrics at a structural disadvantage. <strong>Flourish should always lead with the CHRO or Head of People Operations</strong>, and should speak the language of culture, engagement, and human outcomes. Leading with ROI and compliance arguments to a CHRO signals a fundamental misunderstanding of what that buyer cares about.</p>`,
+      insight: `<strong>The strategic take:</strong> The preference map is only as valid as the buyer persona it represents. The most powerful use of this tool is to build two versions side-by-side — one for each buyer type — and use the divergence to identify where each firm's positioning is most vulnerable to a change in who controls the decision.`
+    }
+  ];
+
+  const cards = qas.map((qa, i) => `
+    <div class="debrief-card" id="dcard-${i}">
+      <div class="debrief-q-bar" onclick="toggleDebrief(${i})">
+        <div class="debrief-qnum">Q${i+1}</div>
+        <div class="debrief-q-text">${qa.q}</div>
+        <div class="debrief-chevron">▼</div>
+      </div>
+      <div class="debrief-body">
+        ${qa.a}
+        ${qa.insight ? `<div class="debrief-key-insight">${qa.insight}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+
+  app.innerHTML = `
+    <div class="step-header">
+      <div class="eyebrow">Instructor's Debrief</div>
+      <h1>Discussion Answers</h1>
+      <p>Model answers to the six discussion questions — grounded in the company profiles, your selected dimensions, and the ratings you assigned. Click each question to reveal the answer.</p>
+    </div>
+
+    <div class="tip-box">
+      <span class="tip-icon">🎓</span>
+      <span>These answers are dynamic — they reference <strong>${focusCo.name}</strong> as your focus company, your 5 selected dimensions, and the actual ratings from your map. Compare them to your own thinking before reading.</span>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+      <button class="btn btn-secondary" style="padding:7px 16px;font-size:.83rem;" onclick="expandAllDebrief()">Expand all</button>
+      <button class="btn btn-secondary" style="padding:7px 16px;font-size:.83rem;" onclick="collapseAllDebrief()">Collapse all</button>
+    </div>
+
+    <div class="debrief-list">${cards}</div>
+
+    <div class="debrief-completion">
+      <h3>🎯 Exercise Complete</h3>
+      <p>You have mapped competitive positioning, assessed dimension importance, rated both firms, and stress-tested your analysis against the instructor's model. Well done.</p>
+    </div>
+
+    <div class="btn-row print-hide mt-24">
+      <button class="btn btn-secondary" onclick="goTo(7)">← Back to Map</button>
+      <button class="btn btn-secondary" onclick="window.print()">🖨 Print / Save</button>
+      <button class="btn btn-accent" onclick="restartExercise()">↺ Start Over</button>
+    </div>
+  `;
+}
+
+window.toggleDebrief = function(i) {
+  const card = document.getElementById('dcard-' + i);
+  if (card) card.classList.toggle('open');
+};
+window.expandAllDebrief  = function() { document.querySelectorAll('.debrief-card').forEach(c => c.classList.add('open')); };
+window.collapseAllDebrief = function() { document.querySelectorAll('.debrief-card').forEach(c => c.classList.remove('open')); };
+
+window.restartExercise = function() {
+  S = {
+    step: 0,
+    focusCompany: null,
+    attributes: Array(10).fill(''),
+    selected: [],
+    ratings: { A: {}, B: {} }
+  };
+  render();
+};
+
+/* ================================================================
+   CHART BUILDER
+================================================================ */
+function buildChartSVG(attrs) {
+  const coA = COMPANIES.A;
+  const coB = COMPANIES.B;
+  const n = attrs.length; // 5
+
+  // Dimensions
+  const W = 700, H = 380;
+  const ml = 220, mr = 50, mt = 55, mb = 60;
+  const cw = W - ml - mr;  // chart area width
+  const ch = H - mt - mb;  // chart area height
+
+  const rowH = n > 1 ? ch / (n - 1) : ch;
+  const colW = cw / 4; // 4 gaps for ratings 1–5
+
+  const xOf = r => (r - 1) * colW;
+  const yOf = i => i * rowH;
+
+  const lines = (co) => {
+    const pts = attrs.map(({ idx }, i) => {
+      const r = S.ratings[co.id][idx] || 1;
+      return `${xOf(r).toFixed(1)},${yOf(i).toFixed(1)}`;
+    });
+    return pts.join(' ');
+  };
+
+  const dots = (co) => attrs.map(({ idx }, i) => {
+    const r = S.ratings[co.id][idx] || 1;
+    const cx = xOf(r).toFixed(1);
+    const cy = yOf(i).toFixed(1);
+    return `<circle cx="${cx}" cy="${cy}" r="6" fill="${co.colorHex}" stroke="white" stroke-width="2"/>`;
+  }).join('');
+
+  // Company label x positions at top
+  const labelXA = xOf(S.ratings.A[attrs[0].idx] || 1);
+  const labelXB = xOf(S.ratings.B[attrs[0].idx] || 1);
+
+  // Grid vertical lines
+  const vLines = [1,2,3,4,5].map(r => {
+    const x = xOf(r).toFixed(1);
+    return `<line x1="${x}" y1="0" x2="${x}" y2="${ch.toFixed(1)}" stroke="#e5e7eb" stroke-width="1"/>`;
+  }).join('');
+
+  // Grid horizontal lines (attribute rows)
+  const hLines = attrs.map((_, i) => {
+    const y = yOf(i).toFixed(1);
+    return `<line x1="0" y1="${y}" x2="${cw}" y2="${y}" stroke="#e5e7eb" stroke-width="1"/>`;
+  }).join('');
+
+  // Attribute labels
+  const attrLabels = attrs.map(({ name }, i) => {
+    const y = yOf(i).toFixed(1);
+    return `<text x="-12" y="${y}" text-anchor="end" dominant-baseline="middle"
+              font-size="12" fill="#374151" font-weight="500">${escHtml(name.length > 26 ? name.slice(0,24)+'…' : name)}</text>`;
+  }).join('');
+
+  // X-axis tick labels
+  const xTicks = [1,2,3,4,5].map(r => {
+    const x = xOf(r).toFixed(1);
+    return `<text x="${x}" y="${(ch+22).toFixed(1)}" text-anchor="middle" font-size="12" fill="#6b7280" font-weight="600">${r}</text>`;
+  }).join('');
+
+  // Poor / Excellent labels
+  const poorLabel     = `<text x="${xOf(1)}" y="${(ch+40).toFixed(1)}" text-anchor="middle" font-size="11" fill="#9ca3af">Poor</text>`;
+  const excellentLabel= `<text x="${xOf(5)}" y="${(ch+40).toFixed(1)}" text-anchor="middle" font-size="11" fill="#9ca3af">Excellent</text>`;
+
+  // Axis titles
+  const axisTitle   = `<text x="${(cw/2).toFixed(1)}" y="${(ch+58).toFixed(1)}" text-anchor="middle" font-size="12" fill="#6b7280" font-weight="700" letter-spacing="0.5">Attribute Rating</text>`;
+  const yAxisTitle  = `<text transform="rotate(-90)" x="${-(ch/2).toFixed(1)}" y="-185" text-anchor="middle" font-size="12" fill="#6b7280" font-weight="700" letter-spacing="0.5">Product Attributes</text>`;
+
+  // Company name labels at top of chart
+  const compLabelA = `
+    <rect x="${(labelXA - 70).toFixed(1)}" y="-44" width="140" height="26" rx="5"
+          fill="${coA.colorHex}" opacity="0.9"/>
+    <text x="${labelXA.toFixed(1)}" y="-26" text-anchor="middle" font-size="11" fill="white" font-weight="700">
+      ${coA.name.length > 22 ? coA.name.slice(0,20)+'…' : coA.name}
+    </text>`;
+
+  const compLabelB = `
+    <rect x="${(labelXB - 70).toFixed(1)}" y="-18" width="140" height="26" rx="5"
+          fill="none" stroke="${coB.colorHex}" stroke-width="2" stroke-dasharray="5,3"/>
+    <text x="${labelXB.toFixed(1)}" y="0" text-anchor="middle" font-size="11" fill="${coB.colorHex}" font-weight="700">
+      ${coB.name.length > 22 ? coB.name.slice(0,20)+'…' : coB.name}
+    </text>`;
+
+  return `
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;display:block;margin:0 auto;">
+      <g transform="translate(${ml},${mt})">
+        <!-- Grid -->
+        ${vLines}
+        ${hLines}
+
+        <!-- Company B line (dashed) -->
+        <polyline points="${lines(coB)}" fill="none" stroke="${coB.colorHex}"
+                  stroke-width="2.5" stroke-dasharray="8,4" opacity="0.9"/>
+
+        <!-- Company A line (solid) -->
+        <polyline points="${lines(coA)}" fill="none" stroke="${coA.colorHex}"
+                  stroke-width="2.5" opacity="0.9"/>
+
+        <!-- Dots B -->
+        ${dots(coB)}
+        <!-- Dots A -->
+        ${dots(coA)}
+
+        <!-- Labels -->
+        ${attrLabels}
+        ${xTicks}
+        ${poorLabel}
+        ${excellentLabel}
+        ${axisTitle}
+        ${yAxisTitle}
+        ${compLabelA}
+        ${compLabelB}
+      </g>
+    </svg>
+  `;
+}
+
+/* ================================================================
+   UTILITIES
+================================================================ */
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function ratingColor(r, hex) {
+  // Lighten hex for low ratings
+  const opacity = 0.35 + (r / 5) * 0.65;
+  // Return hex with alpha as rgba
+  const bigint = parseInt(hex.replace('#',''), 16);
+  const R = (bigint >> 16) & 255;
+  const G = (bigint >> 8)  & 255;
+  const B =  bigint        & 255;
+  return `rgba(${R},${G},${B},${opacity.toFixed(2)})`;
+}
+
+/* ================================================================
+   BOOT
+================================================================ */
+render();
+</script>
+</body>
+</html>
